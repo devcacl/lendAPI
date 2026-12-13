@@ -29,6 +29,7 @@ El departamento de TIC de la Universidad Santo Tomás presta equipos (portátile
 - Maven 3.9+ (o usar `./mvnw` incluido)
 
 ### Modo Desarrollo (Dev Mode)
+El perfil `dev` usa MySQL local (XAMPP): base `lends` en `localhost:3306`, usuario `root` sin contraseña.
 Para iniciar la API en vivo con autorecarga:
 ```bash
 ./mvnw quarkus:dev
@@ -39,6 +40,53 @@ La interfaz Dev UI estará en `http://localhost:8085/q/dev/`.
 ### Ejecución de Pruebas Unitarias e Integración
 ```bash
 ./mvnw test
+```
+
+Las pruebas usan H2 en memoria (perfil `test`), así que no necesitan MySQL ni PostgreSQL.
+
+### Perfiles y base de datos
+| Perfil | Cuándo | Base de datos |
+| --- | --- | --- |
+| `dev` | `./mvnw quarkus:dev` | MySQL local (`jdbc:mysql://localhost:3306/lends`) |
+| `test` | `./mvnw test` / `verify` | H2 en memoria |
+| `prod` | jar empaquetado e imagen Docker | PostgreSQL desde `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` |
+
+En producción la API escucha en `0.0.0.0` y en el puerto de la variable `PORT` (8085 por defecto).
+El estado de salud está en `/q/health/live` (la app responde) y `/q/health/ready` (incluye la base de datos).
+
+---
+
+## Deploy en Render + Neon (gratis)
+
+El repositorio incluye un `Dockerfile` multi-stage (Maven + Temurin 21, ejecución en JRE 21 Alpine)
+y un Blueprint de Render (`render.yaml`) con un web service Docker gratuito y health check en `/q/health/live`.
+
+1. **Neon**: crea un proyecto (región AWS US West 2 / Oregon, la misma del servicio en Render).
+   En **Connect** copia la cadena de conexión, con esta forma:
+   `postgresql://<usuario>:<contraseña>@<host>/<base>?sslmode=require&channel_binding=require`.
+2. Sepárala en las tres variables:
+   - `DB_URL` = `jdbc:postgresql://<host>/<base>?sslmode=require`
+     (antepón `jdbc:` y quita `<usuario>:<contraseña>@`; los parámetros finales pueden quedarse).
+   - `DB_USERNAME` = `<usuario>`
+   - `DB_PASSWORD` = `<contraseña>`
+3. **Render**: **New > Blueprint**, conecta el repositorio de GitHub y elige la rama a desplegar.
+4. Completa las variables que pide Render: `DB_URL`, `DB_USERNAME` y `DB_PASSWORD`.
+   `PORT` y la memoria de la JVM ya están configurados.
+5. Pulsa **Apply** y espera el build de Docker y el primer arranque. Las tablas se crean solas
+   (`quarkus.hibernate-orm.database.generation=update`). Prueba con
+   `https://<servicio>.onrender.com/api/equipments`.
+
+Límites del plan gratuito: el servicio se duerme tras 15 minutos sin tráfico y la siguiente petición
+tarda cerca de un minuto en despertarlo; el cómputo gratuito de Neon también se suspende cuando no se usa
+y se reanuda con la siguiente consulta.
+
+Para probar la imagen en local:
+```bash
+docker build -t tomaslendapi .
+docker run --rm -p 8085:8085 \
+  -e DB_URL='jdbc:postgresql://<host>/<base>?sslmode=require' \
+  -e DB_USERNAME=<usuario> -e DB_PASSWORD=<contraseña> \
+  tomaslendapi
 ```
 
 ---
