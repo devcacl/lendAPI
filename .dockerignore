@@ -1,4 +1,8 @@
+# Only what the root Dockerfile needs (pom.xml and src), plus the build outputs
+# used by the scaffold Dockerfiles in src/main/docker. Never local secrets.
 *
+!pom.xml
+!src/
 !target/*-runner
 !target/*-runner.jar
 !target/lib/*
