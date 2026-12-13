@@ -1,0 +1,24 @@
+# Blueprint de Render: New > Blueprint en el panel de Render lee este archivo.
+# Las variables con "sync: false" son secretos: Render los pide al crear el Blueprint
+# y nunca quedan en el repositorio. Ver "Deploy en Render + Neon" en README.md.
+services:
+  - type: web
+    name: tomaslendapi
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    # Liveness de SmallRye Health: responde 200 sin autenticación y sin consultar la base.
+    healthCheckPath: /q/health/live
+    envVars:
+      # Conexión a Neon separada en tres: jdbc:postgresql://<host>/<db>?sslmode=require
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      # La JVM cabe en los 512 MB del plan gratuito (heap al 60%, GC serial, pilas de
+      # hilos pequeñas, solo C1 para arrancar más rápido con una fracción de CPU).
+      - key: JAVA_TOOL_OPTIONS
+        value: -XX:MaxRAMPercentage=60 -XX:+UseSerialGC -Xss512k -XX:TieredStopAtLevel=1
